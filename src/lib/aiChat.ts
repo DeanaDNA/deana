@@ -142,6 +142,16 @@ export function normalizeByokAiError(error: unknown, fallback = "AI chat is unav
   if (lower.includes("404") || (lower.includes("model") && (lower.includes("not found") || lower.includes("does not exist") || lower.includes("unknown")))) {
     return "The selected custom model was not found. Check the model ID in Settings.";
   }
+  // Billing/quota errors also arrive as HTTP 429, so check them before the
+  // generic rate-limit case: waiting and retrying will not help here.
+  if (
+    lower.includes("insufficient_quota") ||
+    lower.includes("exceeded your current quota") ||
+    lower.includes("insufficient credit") ||
+    lower.includes("billing")
+  ) {
+    return "Your API provider says this key has no remaining quota or credit. For OpenAI, API usage is billed separately from a ChatGPT subscription: add credit or raise the project budget limit in your OpenAI Platform billing settings, and check that the key belongs to that funded project.";
+  }
   if (lower.includes("rate limit") || lower.includes("429") || lower.includes("too many requests")) {
     return "The custom provider is rate limiting requests. Wait a moment and try again.";
   }

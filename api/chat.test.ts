@@ -193,6 +193,20 @@ describe("BYOK errors", () => {
     expect(normalizeByokAiError(new Error("tools unsupported"))).toBe("The selected custom model does not support report-search tool calls. Try a model or provider with tool-call support.");
     expect(normalizeByokAiError(new Error("fetch failed"))).toBe("Could not reach the custom provider. Check the base URL and that the provider is running.");
   });
+
+  it("explains quota and billing errors instead of treating them as rate limits", () => {
+    const retried = new Error(
+      "Failed after 3 attempts. Last error: You exceeded your current quota, please check your plan and billing details. For more information on this error, read the docs: https://platform.openai.com/docs/guides/error-codes/api-errors.",
+    );
+    const message = normalizeByokAiError(retried);
+    expect(message).toMatch(/no remaining quota or credit/);
+    expect(message).toMatch(/billed separately from a ChatGPT subscription/);
+    expect(normalizeByokAiError(new Error("429 insufficient_quota"))).toBe(message);
+  });
+
+  it("still reports genuine rate limits as temporary", () => {
+    expect(normalizeByokAiError(new Error("429 Too Many Requests"))).toBe("The custom provider is rate limiting requests. Wait a moment and try again.");
+  });
 });
 
 describe("buildSystemPrompt", () => {

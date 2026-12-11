@@ -303,7 +303,7 @@ export function UploadReportModal({
               </label>
             )}
             <p className="dn-support-line">Supports common rsID-backed microarray and VCF exports</p>
-            <p className="dn-local-note"><Icon name="lock" /> Your file is never uploaded. Everything happens locally.</p>
+            <p className="dn-local-note"><Icon name="lock" /> Your file is never uploaded. Analysis happens in your browser; an internet connection is needed to download public reference data.</p>
           </>
         ) : (
           <>
@@ -323,7 +323,7 @@ export function UploadReportModal({
               <input id="profile-name" value={profileName} onChange={(event) => onProfileNameChange?.(event.target.value)} placeholder="Stephen" />
             </label>
             <div className="dn-callout dn-callout--success"><Icon name="shield" /> Your file is parsed locally. No DNA is uploaded to Deana.</div>
-            <div className="dn-callout"><Icon name="help" /> Public evidence sources are matched locally from the bundled evidence pack.</div>
+            <div className="dn-callout"><Icon name="help" /> Next, Deana downloads public evidence data (ClinVar, GWAS, SNPedia and similar) from this site and matches it locally. Nothing about your DNA is sent, but you need to be online.</div>
             <div className="dn-modal-actions">
               <button className="dn-button dn-button--secondary" onClick={onCancel}>Cancel</button>
               <button className="dn-button dn-button--primary" disabled={isSaving || !profileName.trim()} onClick={onConfirm}><Icon name="upload" /> {isSaving ? "Building report..." : "Save and build report"}</button>

@@ -13,6 +13,28 @@ import {
 export const LOCAL_EVIDENCE_PACK_VERSION = "2026-05-core-5";
 export const LOCAL_EVIDENCE_PACK_BASE = `/evidence-packs/${LOCAL_EVIDENCE_PACK_VERSION}`;
 
+export const EVIDENCE_DOWNLOAD_ERROR_MESSAGE =
+  "Deana could not download its public evidence database. Your DNA file is never sent anywhere: Deana downloads public reference data (ClinVar, GWAS, SNPedia and similar) from this site and compares it with your file inside your browser. Check your internet connection and try again.";
+
+/**
+ * Wraps fetch so network failures (offline, DNS, blocked connection) surface as
+ * a clear explanation instead of the browser's raw "NetworkError"/"Failed to
+ * fetch" text, which reads like a failed upload. fetch only rejects with a
+ * TypeError for network-level failures; HTTP errors still resolve normally.
+ */
+export function withEvidenceDownloadErrors(fetchImpl: typeof fetch): typeof fetch {
+  return (async (...args: Parameters<typeof fetch>) => {
+    try {
+      return await fetchImpl(...args);
+    } catch (error) {
+      if (error instanceof TypeError) {
+        throw new Error(EVIDENCE_DOWNLOAD_ERROR_MESSAGE);
+      }
+      throw error;
+    }
+  }) as typeof fetch;
+}
+
 const DEFAULT_SHARD_MODULO = 256;
 
 type EvidencePackShard = NonNullable<EvidencePackManifest["shards"]>[number];
@@ -380,6 +402,7 @@ export async function fetchLocalEvidencePack(
   manifest: EvidencePackManifest;
   records: EvidencePackRecord[];
 }> {
+  fetchImpl = withEvidenceDownloadErrors(fetchImpl);
   const manifest = await fetchLocalEvidencePackManifest(fetchImpl);
 
   if (manifest.shards && manifest.shards.length > 0) {
@@ -464,6 +487,7 @@ export async function matchLocalEvidencePack(
   matchedEntryCount: number;
   matchedRsidCount: number;
 }> {
+  fetchImpl = withEvidenceDownloadErrors(fetchImpl);
   const manifest = await fetchLocalEvidencePackManifest(fetchImpl);
   const indelContextLookup = await fetchDbsnpIndelContextLookup(fetchImpl, manifest, build);
   const markerLookup = createMarkerLookup(markers);
