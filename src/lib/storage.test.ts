@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareStoredChatMessages, ensureCurrentProfile, stripProfileSupplementsForMetaStorage } from "./storage";
+import { compareStoredChatMessages, describeSaveError, ensureCurrentProfile, stripProfileSupplementsForMetaStorage } from "./storage";
 import { EVIDENCE_PACK_VERSION } from "./evidencePack";
 import { makeParsedDnaFile, makeSavedProfile } from "../test/fixtures";
 import type { EvidenceSupplement, StoredChatMessage } from "../types";
@@ -139,5 +139,25 @@ describe("chat message storage", () => {
     };
 
     expect([assistant, user].sort(compareStoredChatMessages).map((message) => message.role)).toEqual(["user", "assistant"]);
+  });
+});
+
+describe("describeSaveError", () => {
+  it("explains storage quota failures in plain language", () => {
+    const error = describeSaveError(new DOMException("Quota exceeded", "QuotaExceededError"));
+    expect(error.message).toMatch(/ran out of storage space/);
+  });
+
+  it("replaces the misleading finished-transaction error with an actionable message", () => {
+    const error = describeSaveError(
+      new DOMException("Failed to execute 'index' on 'IDBObjectStore': The transaction has finished.", "InvalidStateError"),
+    );
+    expect(error.message).toMatch(/stopped saving this report/);
+    expect(error.message).not.toMatch(/IDBObjectStore/);
+  });
+
+  it("passes unrelated errors through unchanged", () => {
+    const original = new Error("something else");
+    expect(describeSaveError(original)).toBe(original);
   });
 });

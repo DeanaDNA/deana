@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  EVIDENCE_DOWNLOAD_ERROR_MESSAGE,
   LOCAL_EVIDENCE_PACK_VERSION,
   buildDbsnpIndelContextLookup,
   fetchLocalEvidencePack,
   matchEvidenceRecords,
   matchLocalEvidencePack,
+  withEvidenceDownloadErrors,
 } from "./evidencePackData";
 import type { CompactMarker, DbsnpIndelAnnotationRow, EvidencePackManifest, EvidencePackRecord, EvidencePackVariantConstraint } from "../types";
 
@@ -645,5 +647,27 @@ describe("fetchLocalEvidencePack", () => {
     );
 
     expect(matches.map((m) => m.record.id)).toEqual(["snpedia-rs6025-c-c"]);
+  });
+});
+
+describe("evidence download errors", () => {
+  it("explains offline failures instead of surfacing the raw browser network error", async () => {
+    const offlineFetch = (async () => {
+      throw new TypeError("NetworkError when attempting to fetch resource.");
+    }) as unknown as typeof fetch;
+
+    await expect(matchLocalEvidencePack(offlineFetch, [])).rejects.toThrow(EVIDENCE_DOWNLOAD_ERROR_MESSAGE);
+    await expect(fetchLocalEvidencePack(offlineFetch, [])).rejects.toThrow(/Your DNA file is never sent anywhere/);
+  });
+
+  it("leaves HTTP and non-network errors unchanged", async () => {
+    const abort = new DOMException("aborted", "AbortError");
+    const abortingFetch = withEvidenceDownloadErrors((async () => {
+      throw abort;
+    }) as unknown as typeof fetch);
+    await expect(abortingFetch("/x")).rejects.toBe(abort);
+
+    const notFound = withEvidenceDownloadErrors((async () => new Response("", { status: 404 })) as typeof fetch);
+    await expect(notFound("/x")).resolves.toHaveProperty("status", 404);
   });
 });

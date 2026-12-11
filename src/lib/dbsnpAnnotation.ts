@@ -1,5 +1,5 @@
 import type { EvidencePackManifest, GenomeBuild } from "../types";
-import { LOCAL_EVIDENCE_PACK_BASE, LOCAL_EVIDENCE_PACK_VERSION } from "./evidencePackData";
+import { LOCAL_EVIDENCE_PACK_BASE, LOCAL_EVIDENCE_PACK_VERSION, withEvidenceDownloadErrors } from "./evidencePackData";
 
 export type DbsnpAnnotationRow = [
   chromosome: string,
@@ -74,6 +74,7 @@ export async function fetchDbsnpAnnotationLookup(
   fetchImpl: typeof fetch = fetch,
   build?: GenomeBuild,
 ): Promise<DbsnpAnnotationLookup> {
+  fetchImpl = withEvidenceDownloadErrors(fetchImpl);
   const manifestResponse = await fetchImpl(`${LOCAL_EVIDENCE_PACK_BASE}/manifest.json`, { cache: "force-cache" });
   if (!manifestResponse.ok) {
     throw new Error(`Local evidence pack manifest failed with ${manifestResponse.status}`);

@@ -515,10 +515,15 @@ function writeNormalizedProfile(transaction: IDBTransaction, profile: SavedProfi
   const dna = toStoredProfileDna(profile);
   const entries = toStoredReportEntries(profile);
 
+  // Open the index cursor before the large DNA write. Chromium can abort a
+  // transaction while storing a very large value (e.g. a whole-genome VCF);
+  // touching the index afterwards would then throw a misleading
+  // "transaction has finished" error instead of the real cause.
+  const deleted = deleteEntriesForProfile(entryStore, profile.id);
   metaStore.put(meta);
   dnaStore.put(dna);
 
-  return deleteEntriesForProfile(entryStore, profile.id).then(() => {
+  return deleted.then(() => {
     for (const entry of entries) {
       entryStore.put(entry);
     }
@@ -863,8 +868,34 @@ export async function saveProfile(profile: SavedProfile): Promise<void> {
   const transaction = db.transaction([PROFILE_META_STORE, PROFILE_DNA_STORE, REPORT_ENTRY_STORE], "readwrite");
   const done = transactionToPromise(transaction);
   const currentProfile = ensureCurrentProfile(profile);
-  await writeNormalizedProfile(transaction, currentProfile);
-  await done;
+  try {
+    await writeNormalizedProfile(transaction, currentProfile);
+    await done;
+  } catch (error) {
+    // Prefer the transaction's own error: it names the real cause (such as
+    // running out of storage) rather than a follow-on failure.
+    done.catch(() => {});
+    throw describeSaveError(transaction.error ?? error);
+  }
+}
+
+export function describeSaveError(error: unknown): Error {
+  const name = error instanceof DOMException || error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (name === "QuotaExceededError" || /quota/i.test(message)) {
+    return new Error(
+      "Your browser ran out of storage space while saving this report. Free up disk space, delete older profiles, or try another browser (private/incognito windows have much less storage).",
+    );
+  }
+
+  if (name === "InvalidStateError" || name === "AbortError" || name === "UnknownError" || /transaction/i.test(message)) {
+    return new Error(
+      "Your browser stopped saving this report before it finished, which usually happens with very large files when storage or memory is low. Free up disk space, close other tabs, or try another browser.",
+    );
+  }
+
+  return error instanceof Error ? error : new Error(message);
 }
 
 export async function loadAiConsent(profileId: string): Promise<AiConsentAcceptance | null> {
